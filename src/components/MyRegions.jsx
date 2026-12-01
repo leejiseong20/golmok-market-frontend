@@ -9,8 +9,10 @@ const MAX_REGIONS = 2;
  *
  * 동네 이름을 골라서 인증하게 하면 "가보지도 않은 동네"를 등록할 수 있어
  * 동네 인증이라는 장치 자체가 의미를 잃는다. 둘러보기용 동네 선택(RegionPicker)과 다른 이유다.
+ *
+ * locked: 공개 데모 계정이라 바꿀 수 없다(서버도 403 DEMO_ACCOUNT_LOCKED). 목록은 보여 주고 버튼만 막는다.
  */
-export default function MyRegions({ regions, onChange }) {
+export default function MyRegions({ regions, onChange, locked = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,9 +70,9 @@ export default function MyRegions({ regions, onChange }) {
             </span>
             <span className={styles.verify}>인증 {region.verifyCount}회</span>
             <span className={styles.buttons}>
-              {!region.isPrimary && <button type="button" disabled={busy}
+              {!region.isPrimary && <button type="button" disabled={busy || locked}
                 onClick={() => run(() => markPrimaryRegion(region.id))}>대표로</button>}
-              <button type="button" disabled={busy}
+              <button type="button" disabled={busy || locked}
                 onClick={() => run(() => deleteMyRegion(region.id))}>삭제</button>
             </span>
           </li>)}
@@ -79,10 +81,11 @@ export default function MyRegions({ regions, onChange }) {
     {error && <p className={styles.error} role="alert">{error}</p>}
 
     <button type="button" className={styles.primary} onClick={verify}
-      disabled={busy || regions.length >= MAX_REGIONS}>
+      disabled={busy || locked || regions.length >= MAX_REGIONS}>
       {busy ? "처리 중…" : "현재 위치로 동네 인증"}
     </button>
-    {regions.length >= MAX_REGIONS &&
+    {locked && <p className={styles.note}>데모 계정은 내 동네를 바꿀 수 없어요.</p>}
+    {!locked && regions.length >= MAX_REGIONS &&
       <p className={styles.note}>동네는 최대 {MAX_REGIONS}개까지 인증할 수 있어요. 바꾸려면 하나를 삭제해 주세요.</p>}
   </section>;
 }

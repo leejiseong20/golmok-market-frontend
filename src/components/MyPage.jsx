@@ -142,7 +142,9 @@ export default function MyPage({ user, tab, onTabChange, onOpenProduct, onToggle
               <button className="btn btn-outline btn-sm" onClick={() => setRetry((value) => value + 1)}>다시 시도</button></p>
           : <p className={styles.temp}>매너온도 <strong>{profile ? `${profile.mannerTemp}℃` : "…"}</strong></p>}
       </div>
-      {profile && <button className={styles.editProfile} onClick={() => setEditingProfile(true)}>프로필 수정</button>}
+      {/* 공개 데모 계정의 닉네임은 모든 방문자에게 보여 바꿀 수 없다(서버도 403 DEMO_ACCOUNT_LOCKED). */}
+      {profile && <button className={styles.editProfile} onClick={() => setEditingProfile(true)}
+        disabled={profile.demo === true} title={profile.demo ? "데모 계정은 프로필을 바꿀 수 없어요" : undefined}>프로필 수정</button>}
       {/* 알림·내 동네·차단·로그아웃·탈퇴는 설정으로 모았다. 마이페이지에는 프로필과 목록만 남긴다. */}
       <button className={styles.settings} onClick={onOpenSettings} aria-label="설정"><Icon name="settings" size={22} /></button>
     </section>
