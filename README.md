@@ -5,7 +5,7 @@
 프로젝트 전체 소개·설계·AI 를 어떻게 썼는지는 백엔드 README 에 있다.
 
 - **데모:** https://golmok-market-frontend.vercel.app — 데모 계정 `demo4@golmok.test` / `Golmok123!`
-  (여럿이 함께 쓰는 계정이라 비밀번호·탈퇴·프로필·내 동네 변경은 막아 두었습니다. 직접 가입하면 모두 써 볼 수 있습니다.)
+  (여럿이 함께 쓰는 계정이라 비밀번호·탈퇴·프로필 변경과 동네 삭제는 막아 두었습니다. 직접 가입하면 모두 써 볼 수 있습니다.)
 - 런타임 의존성은 `react`, `react-dom`, `react-router`, `@stomp/stompjs` 넷뿐이다. 상태 관리·UI 라이브러리 없이 만들었다.
 
 ## 실행
@@ -24,7 +24,7 @@ npm run dev     # http://127.0.0.1:5173
 | `npm run dev` | 개발 서버 |
 | `npm run build` | 프로덕션 번들 |
 | `npm test` | 단위 테스트 145개(node:test) — API 클라이언트·채팅 소켓·푸시·서비스 워커·주소 규칙·오류 보고 등 |
-| `npm run test:e2e` | Playwright E2E 62개(31개 시나리오 × PC·모바일). API 와 WebSocket 을 모킹하므로 백엔드 없이 돈다 |
+| `npm run test:e2e` | Playwright E2E 64개(32개 시나리오 × PC·모바일). API 와 WebSocket 을 모킹하므로 백엔드 없이 돈다 |
 | `npm run test:e2e:live` | 실제 MySQL 백엔드에 붙이는 E2E 4개(상품 쓰기·후기 × PC·모바일) |
 | `npm run icons` | 앱 아이콘 PNG 재생성(`scripts/make-icons.mjs`) |
 

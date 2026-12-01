@@ -47,7 +47,7 @@ function ThemeSetting() {
  *
  * 순서는 자주 쓰는 것 → 드문 것 → 되돌릴 수 없는 것. 회원 탈퇴는 맨 아래, 위험 색 글자다.
  *
- * 공개 데모 계정(내 정보의 demo)은 비밀번호 변경·탈퇴·내 동네를 미리 막고 이유를 위에 한 번 알린다.
+ * 공개 데모 계정(내 정보의 demo)은 비밀번호 변경·탈퇴·동네 삭제와 대표 변경을 미리 막고 이유를 위에 한 번 알린다.
  * 여러 사람이 함께 쓰는 계정이라, 한 사람이 바꾸면 다음 사람이 로그인하지 못한다. 실제 차단은 서버가 한다
  * (403 DEMO_ACCOUNT_LOCKED) — 여기서 막는 건 눌러 보고 나서야 거절당하는 일을 없애려는 것이다.
  */
@@ -93,7 +93,7 @@ export default function SettingsPage({ user, onBack, onLogin, onLogout, loggingO
       <div className={styles.cardText}>
         <strong>데모 계정으로 둘러보는 중이에요</strong>
         {/* 막힌 버튼이 이 문장을 설명으로 읽게 한다(aria-describedby). */}
-        <span id="demo-account-note">여러 사람이 함께 쓰는 계정이라 비밀번호 변경·회원 탈퇴·프로필·내 동네는 바꿀 수 없어요.
+        <span id="demo-account-note">여러 사람이 함께 쓰는 계정이라 비밀번호 변경·회원 탈퇴·프로필·동네 삭제는 할 수 없어요.
           직접 가입하면 모두 써 볼 수 있어요.</span>
       </div>
     </section>}

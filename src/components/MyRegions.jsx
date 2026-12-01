@@ -10,7 +10,8 @@ const MAX_REGIONS = 2;
  * 동네 이름을 골라서 인증하게 하면 "가보지도 않은 동네"를 등록할 수 있어
  * 동네 인증이라는 장치 자체가 의미를 잃는다. 둘러보기용 동네 선택(RegionPicker)과 다른 이유다.
  *
- * locked: 공개 데모 계정이라 바꿀 수 없다(서버도 403 DEMO_ACCOUNT_LOCKED). 목록은 보여 주고 버튼만 막는다.
+ * locked: 공개 데모 계정이라 삭제·대표 변경을 막는다(서버도 403 DEMO_ACCOUNT_LOCKED).
+ * 인증(추가)은 열어 둔다 — 상품을 올리려면 인증한 동네가 필요하고, 추가는 대표를 바꾸지 않는다.
  */
 export default function MyRegions({ regions, onChange, locked = false }) {
   const [busy, setBusy] = useState(false);
@@ -81,10 +82,10 @@ export default function MyRegions({ regions, onChange, locked = false }) {
     {error && <p className={styles.error} role="alert">{error}</p>}
 
     <button type="button" className={styles.primary} onClick={verify}
-      disabled={busy || locked || regions.length >= MAX_REGIONS}>
+      disabled={busy || regions.length >= MAX_REGIONS}>
       {busy ? "처리 중…" : "현재 위치로 동네 인증"}
     </button>
-    {locked && <p className={styles.note}>데모 계정은 내 동네를 바꿀 수 없어요.</p>}
+    {locked && <p className={styles.note}>데모 계정은 동네를 지우거나 대표를 바꿀 수 없어요.</p>}
     {!locked && regions.length >= MAX_REGIONS &&
       <p className={styles.note}>동네는 최대 {MAX_REGIONS}개까지 인증할 수 있어요. 바꾸려면 하나를 삭제해 주세요.</p>}
   </section>;
