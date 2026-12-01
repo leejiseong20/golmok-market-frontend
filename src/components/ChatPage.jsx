@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ChatList from "./ChatList.jsx";
 import ChatRoom from "./ChatRoom.jsx";
+import PushPrompt from "./PushPrompt.jsx";
 import styles from "./ChatPage.module.css";
 
 /**
@@ -25,6 +26,7 @@ export default function ChatPage({ user, roomId = null, onSelectRoom, onLogin, o
   return <main className={styles.shell + (roomId ? " " + styles.roomOpen : "")} id="main" tabIndex={-1}>
     <section className={styles.listPane} aria-label="채팅 목록">
       <h1 className={styles.title}>채팅</h1>
+      <PushPrompt />
       <ChatList key={listRevision} me={user.id} selectedId={roomId} onSelect={onSelectRoom} />
     </section>
     <section className={styles.roomPane} aria-label="채팅방">

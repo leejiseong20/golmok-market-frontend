@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { base64UrlToBytes, currentSubscription, detectPushSupport, disablePush, enablePush, reconcilePush, syncPushAccount } from "./push.js";
+import { base64UrlToBytes, currentSubscription, detectPushSupport, disablePush, dismissPushPrompt, enablePush, isPushPromptDismissed, reconcilePush, restorePush, shouldOfferPush, syncPushAccount } from "./push.js";
 
 const SERVER_KEY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 
@@ -228,3 +228,142 @@ test("구독이 없거나 워커가 없으면 조용히 넘어간다", async () 
   assert.equal(await currentSubscription({ getRegistration: async () => undefined }), null);
   assert.equal(await currentSubscription(undefined), null);
 });
+
+// ---------- 되살리기 · 켜기 안내 ----------
+
+/** localStorage 를 흉내 낸 채 실행한다. 되살리기는 "이 기기에서 켠 계정" 기록이 있어야 동작한다. */
+async function withStorage(work) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  } });
+  try { return await work(values); }
+  finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  }
+}
+
+/** 권한이 이미 허용된 기기. 되살리기는 권한을 다시 묻지 않으므로 requestPermission 이 불리면 실패다. */
+function grantedBrowser(options) {
+  const browser = fakeBrowser(options);
+  browser.notification = { permission: "granted", requestPermission: async () => { throw new Error("권한을 다시 물으면 안 된다"); } };
+  return browser;
+}
+
+test("직접 켠 계정이 로그아웃했다 다시 들어오면 권한을 묻지 않고 알림을 되살린다", async () => {
+  await withStorage(async () => {
+    const browser = fakeBrowser();
+    await syncPushAccount(20, browser.container);
+    await enablePush(browser);
+    await disablePush(browser);                       // 로그아웃(forget 없음)
+    await syncPushAccount(null, browser.container);
+    await syncPushAccount(20, browser.container);     // 같은 계정으로 다시 로그인
+    const again = grantedBrowser();
+    again.container = browser.container;
+    browser.calls.length = 0;
+    assert.deepEqual(await restorePush(again), { ok: true });
+    // 가짜 구독은 unsubscribe 뒤에도 남아 있어 새로 만들지 않는다. 권한을 묻지 않고 서버에 다시 등록하는 것이 요점이다.
+    assert.equal(again.calls.at(-1)[0], "save");
+    assert.ok(!again.calls.some(([name]) => name === "permission"));
+  });
+});
+
+test("이 기기에서 켠 적 없는 계정은 되살리지 않는다(기기를 함께 쓰는 다른 사람)", async () => {
+  await withStorage(async () => {
+    const browser = fakeBrowser();
+    await syncPushAccount(21, browser.container);
+    await enablePush(browser);
+    await disablePush(browser);
+    await syncPushAccount(22, browser.container);     // 다른 사람이 로그인
+    const other = grantedBrowser();
+    assert.deepEqual(await restorePush(other), { ok: false, reason: "skipped" });
+    assert.equal(other.calls.length, 0);
+  });
+});
+
+test("권한이 허용 상태가 아니면 되살리지 않는다", async () => {
+  await withStorage(async () => {
+    const browser = fakeBrowser();
+    await syncPushAccount(23, browser.container);
+    await enablePush(browser);
+    browser.calls.length = 0;
+    browser.notification = { permission: "default" };
+    assert.deepEqual(await restorePush(browser), { ok: false, reason: "skipped" });
+    assert.equal(browser.calls.length, 0);
+  });
+});
+
+test("설정에서 직접 끈 계정은 다시 들어와도 되살리지 않는다", async () => {
+  await withStorage(async (values) => {
+    const browser = fakeBrowser();
+    await syncPushAccount(24, browser.container);
+    await enablePush(browser);
+    await disablePush({ ...browser, forget: true });
+    assert.equal(values.has("golmok.push.wanted"), false);
+    await syncPushAccount(null, browser.container);
+    await syncPushAccount(24, browser.container);
+    assert.deepEqual(await restorePush(grantedBrowser()), { ok: false, reason: "skipped" });
+  });
+});
+
+test("서버 키가 바뀌면(서버 이전) 옛 구독을 지우고 새 키로 되살린다", async () => {
+  await withStorage(async () => {
+    const browser = grantedBrowser();
+    await syncPushAccount(25, browser.container);
+    await enablePush(fakeBrowserSharing(browser));
+    const stale = fakeSubscription("https://web.push.apple.com/old", new Uint8Array(65).buffer, browser.calls);
+    browser.container = { getRegistration: async () => ({ pushManager: {
+      getSubscription: async () => stale,
+      subscribe: async (options) => { browser.calls.push(["subscribe"]); return fakeSubscription("https://web.push.apple.com/new", options.applicationServerKey.buffer, browser.calls); },
+    } }) };
+    browser.calls.length = 0;
+    assert.deepEqual(await restorePush(browser), { ok: true });
+    assert.deepEqual(browser.calls.map(([name]) => name), ["unsubscribe", "subscribe", "save"]);
+  });
+});
+
+test("이미 이 계정·같은 키로 받고 있으면 되살릴 때 서버에 다시 보내지 않는다", async () => {
+  await withStorage(async () => {
+    const browser = fakeBrowser();
+    await syncPushAccount(26, browser.container);
+    await enablePush(browser);
+    browser.calls.length = 0;
+    const again = grantedBrowser();
+    again.container = browser.container;
+    assert.deepEqual(await restorePush(again), { ok: true });
+    assert.equal(again.calls.length, 0);
+  });
+});
+
+test("켜기 안내는 이 계정으로 받고 있지 않을 때만, 구독할 수 있는 곳에서만 보인다", async () => {
+  await withStorage(async () => {
+    const browser = fakeBrowser();
+    await syncPushAccount(27, browser.container);
+    assert.equal(await shouldOfferPush(browser), true);
+    await enablePush(browser);
+    assert.equal(await shouldOfferPush(browser), false);
+    assert.equal(await shouldOfferPush({ container: { getRegistration: async () => ({}) }, api: browser.api }), false);
+    const off = { ...browser, api: { fetchPublicKey: async () => ({ enabled: false }) } };
+    await syncPushAccount(28, browser.container);
+    assert.equal(await shouldOfferPush(off), false);
+    await syncPushAccount(null, browser.container);
+    assert.equal(await shouldOfferPush(browser), false);
+  });
+});
+
+test("안내를 닫으면 이 기기에서는 다시 권하지 않는다", async () => {
+  await withStorage(async () => {
+    assert.equal(isPushPromptDismissed(), false);
+    dismissPushPrompt();
+    assert.equal(isPushPromptDismissed(), true);
+  });
+});
+
+/** enablePush 는 권한을 묻는다. 같은 컨테이너·기록을 쓰되 권한 요청은 허용으로 답하는 짝. */
+function fakeBrowserSharing(browser) {
+  return { ...browser, notification: { requestPermission: async () => "granted" } };
+}

@@ -1,0 +1,6 @@
+/* 채팅 목록 위의 알림 켜기 안내. 설정의 "휴대폰 알림" 줄과 같은 모양에 강조색 바탕만 옅게 둔다. */
+.prompt { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--accent-soft); }
+.text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.text strong { font-size: var(--fs-body); color: var(--ink); }
+.text span { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-3); }
+.actions { display: flex; gap: var(--s1); flex-shrink: 0; }

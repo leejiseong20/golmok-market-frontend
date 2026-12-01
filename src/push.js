@@ -61,34 +61,100 @@ export async function enablePush({ container, notification, api }) {
     ensureAccount(started);
     const registration = await container.getRegistration();
     if (!registration) return { ok: false, reason: "no-worker" };
-    const { enabled, publicKey } = await api.fetchPublicKey();
-    if (!enabled) return { ok: false, reason: "disabled" };
-
-    const serverKey = base64UrlToBytes(publicKey);
-    let subscription = await registration.pushManager.getSubscription();
-    // 서버 키가 바뀌었으면 옛 구독으로는 받을 수 없다(푸시 서비스가 서명을 거부한다). 지우고 새로 만든다.
-    if (subscription && !sameBytes(subscription.options?.applicationServerKey, serverKey)) {
-      await subscription.unsubscribe();
-      subscription = null;
-    }
-    // userVisibleOnly: 받은 푸시는 반드시 알림으로 보여 준다는 약속이다. 크롬·사파리는 이것만 허용한다.
-    subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey });
-    try {
-      ensureAccount(started);
-      await api.save(subscription.toJSON());
-      ensureAccount(started);
-      saveOwner(accountId);
-    } catch (error) {
-      await subscription.unsubscribe();
-      throw error;
-    }
-    return { ok: true };
+    const result = await subscribeHere({ registration, api, started, alwaysSave: true });
+    if (result.ok) rememberWanted(accountId, true);
+    return result;
   });
 }
 
-/** 알림 끄기. 브라우저 해제를 먼저 완료한 뒤 서버에 정리를 요청한다. */
-export async function disablePush({ container, api }) {
+/**
+ * 이 기기에서 이 계정이 예전에 켠 알림을 조용히 되살린다(앱 시작·로그인 때).
+ *
+ * 권한 창을 띄우지 않는다 — 권한이 이미 "허용"일 때만 동작하므로 버튼 없이 불러도 된다.
+ * 서버 키가 바뀌었거나(서버 이전) 로그아웃으로 구독이 풀린 뒤 같은 계정으로 다시 들어오면 알림이 끊겼었다.
+ * 이 기기에서 직접 켠 적이 있는 계정만 되살린다. 한 기기를 여러 사람이 쓸 때 다른 사람이 로그인했다고
+ * 그 사람 알림이 저절로 켜지면 안 된다(그 사람은 켜기를 직접 눌러야 한다).
+ * 결과: { ok: true } 또는 { ok: false, reason: "skipped" | "no-worker" | "disabled" }
+ */
+export function restorePush({ container, notification, api }) {
+  const started = accountVersion;
+  const wanted = accountId != null && readWanted().includes(String(accountId));
+  if (!wanted || notification?.permission !== "granted") return Promise.resolve({ ok: false, reason: "skipped" });
   return serialize(async () => {
+    ensureAccount(started);
+    const registration = await container?.getRegistration?.();
+    if (!registration?.pushManager) return { ok: false, reason: "no-worker" };
+    // 이미 이 계정 것으로 확인된 구독이면 서버에 다시 알리지 않는다(앱을 열 때마다 요청이 나가지 않게).
+    return subscribeHere({ registration, api, started, alwaysSave: readOwner() !== String(accountId) });
+  });
+}
+
+/**
+ * 서버 키로 구독하고 서버에 저장한다. 같은 키의 구독이 있으면 그대로 쓴다.
+ * alwaysSave 가 거짓이면 새로 만든 구독만 저장한다.
+ */
+async function subscribeHere({ registration, api, started, alwaysSave }) {
+  const { enabled, publicKey } = await api.fetchPublicKey();
+  if (!enabled) return { ok: false, reason: "disabled" };
+
+  const serverKey = base64UrlToBytes(publicKey);
+  let subscription = await registration.pushManager.getSubscription();
+  // 서버 키가 바뀌었으면 옛 구독으로는 받을 수 없다(푸시 서비스가 서명을 거부한다). 지우고 새로 만든다.
+  if (subscription && !sameBytes(subscription.options?.applicationServerKey, serverKey)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  if (subscription && !alwaysSave) return { ok: true };
+  // userVisibleOnly: 받은 푸시는 반드시 알림으로 보여 준다는 약속이다. 크롬·사파리는 이것만 허용한다.
+  subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey });
+  try {
+    ensureAccount(started);
+    await api.save(subscription.toJSON());
+    ensureAccount(started);
+    saveOwner(accountId);
+  } catch (error) {
+    await subscription.unsubscribe();
+    throw error;
+  }
+  return { ok: true };
+}
+
+/**
+ * 채팅 화면의 "알림 켜기" 안내를 보일지. 이 기기에서 지금 계정으로 받고 있지 않고, 서버에 키가 있고,
+ * 구독할 수 있는 곳(서비스 워커·pushManager 가 있음)일 때만 true.
+ * 되살리기(restorePush)가 도는 중이면 끝난 뒤에 판단한다(같은 큐) — 곧 켜질 알림을 권하지 않는다.
+ */
+export function shouldOfferPush({ container, api }) {
+  return serialize(async () => {
+    if (accountId == null) return false;
+    const registration = await container?.getRegistration?.();
+    if (!registration?.pushManager) return false;
+    const key = await api.fetchPublicKey();
+    if (!key.enabled) return false;
+    const subscription = await registration.pushManager.getSubscription();
+    const mine = subscription && readOwner() === String(accountId)
+      && sameBytes(subscription.options?.applicationServerKey, base64UrlToBytes(key.publicKey));
+    return !mine;
+  });
+}
+
+/** 안내를 닫으면(또는 설정에서 직접 끄면) 이 기기에서는 다시 권하지 않는다. 설정에서는 언제든 켤 수 있다. */
+const PROMPT_KEY = "golmok.push.prompt";
+export function isPushPromptDismissed() {
+  try { return globalThis.localStorage?.getItem(PROMPT_KEY) === "dismissed"; } catch { return false; }
+}
+export function dismissPushPrompt() {
+  try { globalThis.localStorage?.setItem(PROMPT_KEY, "dismissed"); } catch { /* 저장소를 못 쓰면 다음에 다시 보일 뿐이다 */ }
+}
+
+/**
+ * 알림 끄기. 브라우저 해제를 먼저 완료한 뒤 서버에 정리를 요청한다.
+ * forget: 사용자가 설정에서 직접 끈 것이면 true — 다음 로그인에 되살리지 않는다.
+ * 로그아웃이 부를 때는 false 라, 같은 계정으로 다시 들어오면 restorePush 가 되살린다.
+ */
+export async function disablePush({ container, api, forget = false }) {
+  return serialize(async () => {
+    if (forget) rememberWanted(accountId, false);
     const subscription = await currentSubscription(container);
     if (!subscription) return;
     // 브라우저 해제를 먼저 완료한다. 서버 장애가 있어도 이 기기로는 더 받지 않는다.
@@ -117,6 +183,27 @@ function saveOwner(id) {
     else globalThis.localStorage?.setItem(OWNER_KEY, String(id));
   } catch { /* 저장소를 못 쓰면 다음 실행에서 기존 구독을 안전하게 해제한다. */ }
 }
+function readOwner() {
+  try { return globalThis.localStorage?.getItem(OWNER_KEY) ?? null; } catch { return null; }
+}
+
+// 이 기기에서 직접 알림을 켠 계정 id 목록(키·토큰 아님). 구독 소유자(OWNER_KEY)와 달리 로그아웃해도 남는다.
+const WANTED_KEY = "golmok.push.wanted";
+function readWanted() {
+  try {
+    const list = JSON.parse(globalThis.localStorage?.getItem(WANTED_KEY) ?? "[]");
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch { return []; }
+}
+function rememberWanted(id, on) {
+  if (id == null) return;
+  const others = readWanted().filter((value) => value !== String(id));
+  const next = on ? [...others, String(id)] : others;
+  try {
+    if (next.length) globalThis.localStorage?.setItem(WANTED_KEY, JSON.stringify(next));
+    else globalThis.localStorage?.removeItem(WANTED_KEY);
+  } catch { /* 저장소를 못 쓰면 되살리기만 안 될 뿐이다 */ }
+}
 
 /** 앱 시작·로그인·세션 만료 모두 같은 경로를 탄다. 소유자를 모르는 옛 구독도 해제한다. */
 export function syncPushAccount(id, container = globalThis.navigator?.serviceWorker) {
@@ -124,9 +211,7 @@ export function syncPushAccount(id, container = globalThis.navigator?.serviceWor
   const version = ++accountVersion;
   return serialize(async () => {
     if (version !== accountVersion) return;
-    let owner;
-    try { owner = globalThis.localStorage?.getItem(OWNER_KEY); } catch { /* 소유자 불명 */ }
-    if (accountId != null && owner === String(accountId)) return;
+    if (accountId != null && readOwner() === String(accountId)) return;
     const subscription = await currentSubscription(container);
     if (subscription && !await subscription.unsubscribe()) throw new Error("이전 계정의 알림을 해제하지 못했어요.");
     saveOwner(null);

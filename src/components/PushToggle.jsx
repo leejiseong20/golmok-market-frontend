@@ -38,7 +38,9 @@ export default function PushToggle() {
     pending.current = true; setBusy(true);
     try {
       if (state.subscribed) {
-        await disablePush({ container: navigator.serviceWorker, api });
+        // 직접 끈 것이라 다음 로그인에 되살리지 않고(forget), 채팅 화면의 켜기 안내도 다시 띄우지 않는다.
+        await disablePush({ container: navigator.serviceWorker, api, forget: true });
+        dismissPushPrompt();
         setState((old) => ({ ...old, subscribed: false }));
         toast.show("이 기기의 알림을 껐어요.");
         return;

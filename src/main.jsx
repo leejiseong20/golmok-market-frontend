@@ -9,7 +9,8 @@ import { watchInputMode } from "./inputMode.js";
 import { registerServiceWorker } from "./pwa.js";
 import { toast } from "./toast.js";
 import { client } from "./api/client.js";
-import { syncPushAccount } from "./push.js";
+import { restorePush, syncPushAccount } from "./push.js";
+import { fetchPushPublicKey, savePushSubscription } from "./api/pushApi.js";
 import { serverStatus } from "./serverStatus.js";
 
 let pushAccount;
@@ -17,7 +18,17 @@ function updatePushAccount() {
   const id = client.getSession()?.user.id ?? null;
   if (pushAccount === id) return;
   pushAccount = id;
-  syncPushAccount(id).catch((error) => toast.error(error.message));
+  syncPushAccount(id)
+    .then(() => {
+      // 이 기기에서 이 계정이 예전에 켰고 권한이 이미 허용이면 조용히 다시 켠다(권한 창 없음).
+      // 실패해도 알리지 않는다 — 사용자가 누른 동작이 아니고, 설정·채팅 화면에서 직접 켤 수 있다.
+      restorePush({
+        container: navigator.serviceWorker,
+        notification: globalThis.Notification,
+        api: { fetchPublicKey: () => fetchPushPublicKey(), save: savePushSubscription },
+      }).catch(() => {});
+    })
+    .catch((error) => toast.error(error.message));
 }
 client.subscribe(updatePushAccount);
 updatePushAccount();
