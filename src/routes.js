@@ -59,6 +59,20 @@ export function homeSearch({ keyword = "", categoryId = null, sort = "LATEST" })
 }
 
 /**
+ * 주소의 검색어가 바뀌었을 때 검색 입력창에 둘 값.
+ * 주소 이동(react-router 7 의 navigate)은 transition 이라 키 입력보다 늦게 화면에 반영된다.
+ * 검색을 제출한 뒤 반영되기 전에 새로 친 글자를 주소 값으로 덮으면 입력이 사라진다(2026-12-01).
+ * 그래서 이번 변화가 방금 제출한 검색어이고 입력창이 그 뒤로 바뀌었으면 입력을 그대로 둔다.
+ * 뒤로가기·인기 검색어처럼 제출하지 않은 변화는 주소를 따른다.
+ * @param {{ keyword: string, input: string, submitted: string | null }} state submitted 는 제출할 때 입력창 값
+ * @returns {string}
+ */
+export function syncSearchInput({ keyword, input, submitted }) {
+  const typedAfterSubmit = submitted !== null && submitted.trim() === keyword && input !== submitted;
+  return typedAfterSubmit ? input : keyword;
+}
+
+/**
  * 알림 등 서버가 준 경로가 이 앱의 화면인지. 허용 목록에 맞을 때만 이동한다.
  * 외부 주소(https://…, //evil)나 모르는 경로로 이동하면 열린 리다이렉트가 된다.
  */

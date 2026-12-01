@@ -31,7 +31,7 @@ import { blockConfirmText, blockUser, unblockUser } from "./api/blockApi.js";
 import { deletePushSubscription } from "./api/pushApi.js";
 import { disablePush } from "./push.js";
 import { addFavorite, removeFavorite } from "./api/productApi.js";
-import { homeSearch, isAppPath, parseHomeQuery, parseId, paths } from "./routes.js";
+import { homeSearch, isAppPath, parseHomeQuery, parseId, paths, syncSearchInput } from "./routes.js";
 import { toast } from "./toast.js";
 import { serverStatus } from "./serverStatus.js";
 import styles from "./App.module.css";
@@ -111,8 +111,14 @@ export default function App() {
     homeFeed.reload();
   }, [serverState]);
 
-  // 뒤로가기로 검색 조건이 바뀌면 입력창도 주소를 따라간다.
-  useEffect(() => { setSearch(keyword); }, [keyword]);
+  // 뒤로가기로 검색 조건이 바뀌면 입력창도 주소를 따라간다. 단, 방금 제출한 검색이 늦게 반영된 것이면
+  // 그 사이 새로 친 글자를 덮지 않는다(navigate 는 transition 이라 키 입력보다 늦다 — routes.syncSearchInput).
+  const submittedSearch = useRef(null);
+  useEffect(() => {
+    const submitted = submittedSearch.current;
+    submittedSearch.current = null;
+    setSearch((input) => syncSearchInput({ keyword, input, submitted }));
+  }, [keyword]);
 
   // 페이지를 옮기면 창을 닫는다(스크롤은 useScrollRestoration 이 옮긴다). 모달을 열고 닫을 때는 아래 페이지가 그대로다.
   useEffect(() => { setModal(null); }, [pageKey]);
@@ -167,6 +173,7 @@ export default function App() {
   function submitSearch(event) {
     event.preventDefault();
     if (search.trim() === keyword && view === "home") { homeFeed.reload(); return; }
+    submittedSearch.current = search;
     changeHomeQuery({ keyword: search.trim() });
   }
   /** 알림 이동. 앱 화면 허용 목록에 있는 경로만 따른다(외부 주소로의 열린 리다이렉트 방지). */
