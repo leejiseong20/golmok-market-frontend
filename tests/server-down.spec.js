@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 /**
- * 데모 서버가 꺼져 있을 때. 데모 백엔드는 수업용 AWS 환경이라 세션이 끝나면 꺼진다.
+ * 데모 서버에 닿지 않을 때(배포·재시작·장애).
  *
  * 앞단(Vercel)이 뒤의 서버에 닿지 못하면 JSON 이 아닌 502 를 준다고 보고 흉내 낸다(실제 모양은 운영에서 확인하지 못했다 —
  * 판정은 502·503·504, JSON 아닌 본문, 연결 실패, 시간 초과를 모두 꺼짐으로 본다).
@@ -36,7 +36,7 @@ test("서버가 꺼져 있으면 안내 띠 하나로 알리고, 켜지면 다�
   await page.goto("/");
 
   const banner = page.getByRole("status", { name: "데모 서버 상태" });
-  await expect(banner.getByText("데모 서버가 지금 꺼져 있어요")).toBeVisible();
+  await expect(banner.getByText("데모 서버에 지금 연결할 수 없어요")).toBeVisible();
   await expect(banner.getByRole("link", { name: "화면 캡처 보기" }))
     .toHaveAttribute("href", "https://github.com/leejiseong20/golmok-market#화면");
   // 같은 이유의 빨간 오류 줄을 목록 자리에 또 띄우지 않는다.

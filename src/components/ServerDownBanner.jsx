@@ -6,10 +6,10 @@ import styles from "./ServerDownBanner.module.css";
 export const SCREENSHOTS_URL = "https://github.com/leejiseong20/golmok-market#화면";
 
 /**
- * 데모 서버가 꺼져 있을 때의 안내 띠. 헤더 바로 아래에 둔다(헤더·하단 탭은 그대로 쓴다).
+ * 데모 서버에 닿지 않을 때의 안내 띠. 헤더 바로 아래에 둔다(헤더·하단 탭은 그대로 쓴다).
  *
- * 데모 백엔드는 수업용 AWS 환경(Learner Lab)이라 세션이 끝나면 꺼진다. 그동안 화면 곳곳에 빨간 오류 줄만 뜨면
- * 포트폴리오를 보러 온 사람은 이유도, 할 수 있는 일도 알 수 없다. 이유를 한 곳에서 말하고 화면 캡처로 안내한다.
+ * 백엔드는 AWS Lightsail 에서 상시 운영하지만, 배포·재시작·장애로 잠깐 응답하지 않을 수 있다. 그동안 화면 곳곳에
+ * 빨간 오류 줄만 뜨면 포트폴리오를 보러 온 사람은 이유도, 할 수 있는 일도 알 수 없다. 한 곳에서 알리고 화면 캡처로 안내한다.
  *
  * 다시 켜지면 "다시 연결됐어요"로 바꾼다. 홈 목록·카테고리·인기 검색어는 저절로 다시 부르고(App·PopularKeywords),
  * 페이지 전체를 새로고침하지는 않는다 — 보던 화면이 갑자기 바뀌면 안 된다. 다른 화면을 위해 새로고침 버튼은 둔다.
@@ -26,9 +26,9 @@ export default function ServerDownBanner() {
   if (state === "down") {
     return <section className={styles.banner} role="status" aria-label="데모 서버 상태">
       <div className={styles.body}>
-        <strong className={styles.title}>데모 서버가 지금 꺼져 있어요</strong>
-        <p className={styles.text}>이 프로젝트의 백엔드는 수업용 AWS 환경(Learner Lab)에서 돌아가서, 세션이 끝나면 꺼져요.
-          켜지면 저절로 알려 드려요.</p>
+        <strong className={styles.title}>데모 서버에 지금 연결할 수 없어요</strong>
+        <p className={styles.text}>잠깐 재시작 중이거나 점검 중일 수 있어요. 다시 연결되면 저절로 알려 드려요.
+          그동안 화면 캡처로 둘러보실 수 있어요.</p>
       </div>
       <div className={styles.actions}>
         <a className="btn btn-primary btn-sm" href={SCREENSHOTS_URL} target="_blank" rel="noopener noreferrer">화면 캡처 보기</a>
