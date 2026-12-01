@@ -6,6 +6,7 @@ import { toast } from "../toast.js";
 import BlockedUsers from "./BlockedUsers.jsx";
 import Icon from "./Icon.jsx";
 import MyRegions from "./MyRegions.jsx";
+import PasswordForm from "./PasswordForm.jsx";
 import PushToggle from "./PushToggle.jsx";
 import WithdrawForm from "./WithdrawForm.jsx";
 import styles from "./SettingsPage.module.css";
@@ -51,6 +52,7 @@ export default function SettingsPage({ user, onBack, onLogin, onLogout, loggingO
   const [retry, setRetry] = useState(0);
   const [blocksOpen, setBlocksOpen] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -100,6 +102,9 @@ export default function SettingsPage({ user, onBack, onLogin, onLogout, loggingO
     </section>
 
     <section className={styles.list} aria-label="계정">
+      <button className={styles.row} onClick={() => setChangingPassword(true)}>
+        <span>비밀번호 변경</span><Icon name="chevronRight" size={18} />
+      </button>
       <button className={styles.row} onClick={onLogout} disabled={loggingOut}>
         <span>{loggingOut ? "로그아웃하는 중…" : "로그아웃"}</span>
       </button>
@@ -108,6 +113,13 @@ export default function SettingsPage({ user, onBack, onLogin, onLogout, loggingO
       </button>
     </section>
 
+    {changingPassword && <PasswordForm onClose={() => setChangingPassword(false)} onChanged={() => {
+      // 서버가 이 기기를 포함한 모든 기기의 로그인을 풀었다(refresh token 삭제·이전 access token 무효).
+      // 이 기기의 세션을 지우고 같은 자리에서 로그인 창을 연다. 설정은 비로그인 화면(화면 모드·로그인 안내)으로 바뀐다.
+      client.clearSession();
+      toast.show("비밀번호를 바꿨어요. 다시 로그인해 주세요.");
+      onLogin();
+    }} />}
     {blocksOpen && <BlockedUsers onClose={() => setBlocksOpen(false)} onChanged={onBlocksChanged} />}
     {withdrawing && <WithdrawForm onClose={() => setWithdrawing(false)} onWithdrawn={() => {
       // 서버가 refresh token 을 모두 지웠으므로 이 기기의 세션만 지우면 된다. 홈으로 먼저 옮겨 빈 화면을 거치지 않는다.

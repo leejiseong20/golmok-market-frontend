@@ -21,5 +21,12 @@ export const markPrimaryRegion = (regionId) =>
 export const updateMyProfile = ({ nickname, profileImageUrl }) =>
   client.request("/users/me", { method: "PATCH", body: { nickname, profileImageUrl } });
 
+/**
+ * 비밀번호 변경. 성공(204)하면 서버가 이 기기를 포함한 모든 기기의 로그인을 푼다 — 화면이 세션을 지우고 다시 로그인시킨다.
+ * 현재 비밀번호를 연속으로 틀리면 로그인과 같이 잠긴다(429 TOO_MANY_LOGIN_ATTEMPTS).
+ */
+export const changeMyPassword = ({ currentPassword, newPassword }) =>
+  client.request("/users/me/password", { method: "PATCH", body: { currentPassword, newPassword } });
+
 /** 회원 탈퇴. 비밀번호를 다시 받는다. 성공(204)하면 화면이 세션을 지운다. */
 export const withdrawMe = (password) => client.request("/users/me", { method: "DELETE", body: { password } });
